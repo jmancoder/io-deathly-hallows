@@ -91,13 +91,13 @@ class IODH_OT_import_skl(bpy.types.Operator, ImportHelper):
         reader = _create_asset_reader(context)
         for file_elem in self.files:
             skl_path = Path(self.directory) / str(file_elem.name)
-            skeleton = reader.read_skl(skl_path)
+            skeleton = reader.read_skl_file(skl_path)
             armature_obj = asset_importer.import_skl(context, skeleton)
             bone_names = [bone.name for bone in skeleton.bones]
 
             msh_path = skl_path.with_suffix(".MSH")
             if msh_path.is_file():
-                shapes = reader.read_msh(msh_path)
+                shapes = reader.read_msh_file(msh_path)
                 for shape in shapes:
                     asset_importer.import_shape(
                         context, shape, armature_obj, bone_names
@@ -132,7 +132,7 @@ class IODH_OT_import_msh(bpy.types.Operator, ImportHelper):
         reader = _create_asset_reader(context)
         for file_elem in self.files:
             msh_path = Path(self.directory) / str(file_elem.name)
-            shapes = reader.read_msh(msh_path)
+            shapes = reader.read_msh_file(msh_path)
             for shape in shapes:
                 asset_importer.import_shape(context, shape, None, None)
         return {"FINISHED"}
@@ -163,7 +163,7 @@ class IODH_OT_import_tex(bpy.types.Operator, ImportHelper):
         reader = _create_asset_reader(context)
         for file_elem in self.files:
             tex_path = Path(self.directory) / str(file_elem.name)
-            tex_data = reader.read_tex(tex_path)
+            tex_data = reader.read_tex_file(tex_path)
             img = asset_importer.import_tex(tex_data)
             img.use_fake_user = True
         return {"FINISHED"}

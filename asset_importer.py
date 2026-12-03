@@ -326,7 +326,7 @@ def import_shape(
     # Import positions
     if len(shape.vertices) == 0:
         return
-    mesh = bpy.data.meshes.new(str(shape.file_id))
+    mesh = bpy.data.meshes.new(shape.file_name)
     mesh.vertices.add(len(shape.vertices))
     mesh.vertices.foreach_set("co", shape.vertices["position"].ravel())
 
@@ -379,12 +379,14 @@ def import_shape(
         poly_materials[start:end] = batch.material_index
     mesh.polygons.foreach_set("material_index", poly_materials)
 
-    # Create mesh object with stored name and transform
+    # Attempt to get name from delimited name
     mesh_name = "Mesh"
-    for name in shape.name.split("|")[2:]:
+    for name in shape.internal_name.split("|")[2:]:
         if name == "EXPORT":
             break
         mesh_name = name
+
+    # Create mesh object
     mesh_obj = bpy.data.objects.new(mesh_name, mesh)
     mesh_obj.matrix_basis = Matrix(shape.transform)
     context.collection.objects.link(mesh_obj)

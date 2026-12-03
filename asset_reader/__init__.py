@@ -14,12 +14,10 @@ logger = logging.getLogger(__package__)
 
 @dataclass(slots=True)
 class Texture:
-    data_id: int
     name: str
     data_path: Path | None
     width: int
     height: int
-    size: int
 
 
 @dataclass(slots=True)
@@ -49,8 +47,8 @@ class Batch:
 
 @dataclass(slots=True)
 class Shape:
-    file_id: int
-    name: str
+    file_name: str
+    internal_name: str
     transform: Matrix
     vertices: npt.NDArray
     face_indices: npt.NDArray
@@ -110,7 +108,7 @@ class AssetReader:
             return self.delta_reader.root_path / path
         return self.root_path / path
 
-    def read_tex(self, tex_path: Path) -> Texture:
+    def read_tex_file(self, tex_path: Path) -> Texture:
         logger.info('Reading TEX file "%s"', tex_path)
         bs = BinaryReader(tex_path.read_bytes())
 
@@ -126,7 +124,7 @@ class AssetReader:
         data_id = bs.read_uint32()
         data_path = self.get_path(data_id)
         logger.info('Caching TEX data path "%s"', data_path)
-        return Texture(data_id, tex_path.stem, data_path, width, height, size)
+        return Texture(tex_path.stem, data_path, width, height)
 
     def read_face_batch(self, bs: BinaryReader) -> Batch:
         bs.read_int32()
@@ -168,11 +166,11 @@ class AssetReader:
             if tex_id not in self.asset_pool:
                 tex_path = self.get_path(tex_id)
                 if tex_path.is_file():
-                    texture = self.read_tex(tex_path)
+                    texture = self.read_tex_file(tex_path)
                 else:
                     # Load texture from global delta archive, if present
                     if self.delta_reader is not None:
-                        texture = self.delta_reader.read_tex(
+                        texture = self.delta_reader.read_tex_file(
                             self.get_path(tex_id, use_delta_root=True)
                         )
                     else:
@@ -431,12 +429,11 @@ class AssetReader:
             case _:
                 raise ValueError(f"Unknown vertex type {dtype_index}")
 
-    def read_shape(self, shape_id: int) -> Shape:
-        shape_path = self.get_path(shape_id)
+    def read_shape_file(self, shape_path: Path) -> Shape:
         logger.info('Reading shape file "%s"', shape_path)
         bs = BinaryReader(shape_path.read_bytes())
 
-        shape_name = self.get_string(bs.read_uint32())
+        internal_name = self.get_string(bs.read_uint32())
         for _ in range(7):
             bs.read_vec3f()
             bs.read_int32()
@@ -544,8 +541,8 @@ class AssetReader:
             bone_palette = np.empty(0, "<u2")
 
         return Shape(
-            shape_id,
-            shape_name,
+            shape_path.stem,
+            internal_name,
             transform,
             vertices,
             face_indices,
@@ -554,7 +551,7 @@ class AssetReader:
             bone_palette,
         )
 
-    def read_msh(self, msh_path: Path) -> list[Shape]:
+    def read_msh_file(self, msh_path: Path) -> list[Shape]:
         logger.info('Reading MSH file "%s"', msh_path)
         bs = BinaryReader(msh_path.read_bytes())
 
@@ -575,7 +572,7 @@ class AssetReader:
         shapes: list[Shape] = []
         for shape_id in shape_id_table:
             if shape_id not in self.asset_pool:
-                shape = self.read_shape(shape_id)
+                shape = self.read_shape_file(self.get_path(shape_id))
                 self.asset_pool[shape_id] = shape
             else:
                 shape = self.asset_pool[shape_id]
@@ -583,6 +580,7 @@ class AssetReader:
         return shapes
 
     def read_bone(self, bs: BinaryReader) -> Bone:
+        name = "NULL"
         if self.source_game == "DH1":
             name = bs.read_string(64)
         transform_a = bs.read_matrix_4x4()
@@ -607,7 +605,7 @@ class AssetReader:
             self_idx,
         )
 
-    def read_skl(self, skl_path: Path) -> Skeleton:
+    def read_skl_file(self, skl_path: Path) -> Skeleton:
         logger.info('Reading SKL file "%s"', skl_path)
         bs = BinaryReader(skl_path.read_bytes())
 

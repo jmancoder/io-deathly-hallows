@@ -44,7 +44,7 @@ def _test_extracted_archive(
             if not skl_path.is_file():
                 continue
             try:
-                reader.read_skl(skl_path)
+                reader.read_skl_file(skl_path)
             except:
                 logger.exception('Failed to read SKL file at "%s"', skl_path)
 
@@ -53,7 +53,7 @@ def _test_extracted_archive(
             if not msh_path.is_file():
                 continue
             try:
-                reader.read_msh(msh_path)
+                reader.read_msh_file(msh_path)
             except:
                 logger.exception('Failed to read MSH file at "%s"', msh_path)
 
