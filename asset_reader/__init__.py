@@ -58,6 +58,20 @@ class Shape:
 
 
 @dataclass(slots=True)
+class Model:
+    name: str
+    shapes: list[Shape]
+    nodes: "list[Node]"
+
+
+@dataclass(slots=True)
+class Node:
+    model: Model
+    transform: Matrix
+    parent_id: int
+
+
+@dataclass(slots=True)
 class Bone:
     name: str
     transform: Matrix
@@ -551,7 +565,7 @@ class AssetReader:
             bone_palette,
         )
 
-    def read_msh_file(self, msh_path: Path) -> list[Shape]:
+    def read_msh_file(self, msh_path: Path) -> Model:
         logger.info('Reading MSH file "%s"', msh_path)
         bs = BinaryReader(msh_path.read_bytes())
 
@@ -562,6 +576,32 @@ class AssetReader:
         node_count = bs.read_uint32()
         node_table_id = bs.read_uint32()
 
+        # Read node table
+        node_table_path = self.get_path(node_table_id)
+        logger.info('Reading node table file "%s"', node_table_path)
+        bs = BinaryReader(node_table_path.read_bytes())
+
+        root_model = Model(msh_path.stem, [], [])
+        root_model_id = None
+        for _ in range(node_count):
+            node_model_id = bs.read_uint32()
+            transform = bs.read_matrix_4x4()
+            parent_id = bs.read_int32()
+
+            node_model_path = self.get_path(node_model_id)
+            if node_model_path == msh_path:
+                if node_model_id in self.asset_pool:
+                    # Use cached root model
+                    return self.asset_pool[node_model_id]
+                root_model_id = node_model_id
+                node_model = root_model
+            else:
+                if node_model_id in self.asset_pool:
+                    node_model = self.asset_pool[node_model_id]
+                else:
+                    node_model = self.read_msh_file(node_model_path)
+            root_model.nodes.append(Node(node_model, transform, parent_id))
+
         # Read shape ID table
         shape_table_path = self.get_path(shape_table_id)
         logger.info('Reading shape table file "%s"', shape_table_path)
@@ -569,15 +609,17 @@ class AssetReader:
         shape_id_table = [bs.read_uint32() for _ in range(shape_count)]
 
         # Read shapes
-        shapes: list[Shape] = []
         for shape_id in shape_id_table:
             if shape_id not in self.asset_pool:
                 shape = self.read_shape_file(self.get_path(shape_id))
                 self.asset_pool[shape_id] = shape
             else:
                 shape = self.asset_pool[shape_id]
-            shapes.append(shape)
-        return shapes
+            root_model.shapes.append(shape)
+
+        if root_model_id is not None:
+            self.asset_pool[root_model_id] = root_model
+        return root_model
 
     def read_bone(self, bs: BinaryReader) -> Bone:
         name = "NULL"

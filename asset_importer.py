@@ -317,15 +317,16 @@ def _remap_bone_indices(shape: asset_reader.Shape) -> npt.NDArray:
     return bone_indices
 
 
-def import_shape(
+def _import_shape(
     context: bpy.types.Context,
     shape: asset_reader.Shape,
     armature_obj: bpy.types.Object | None,
     bone_names: list[str] | None,
-) -> None:
+) -> bpy.types.Object | None:
     # Import positions
-    if len(shape.vertices) == 0:
-        return
+    if len(shape.vertices) == 0 or shape.vertices.dtype.names is None:
+        return None
+
     mesh = bpy.data.meshes.new(shape.file_name)
     mesh.vertices.add(len(shape.vertices))
     mesh.vertices.foreach_set("co", shape.vertices["position"].ravel())
@@ -391,28 +392,29 @@ def import_shape(
     mesh_obj.matrix_basis = Matrix(shape.transform)
     context.collection.objects.link(mesh_obj)
 
+    # Return early if mesh is missing skinning data
+    if (
+        armature_obj is None
+        or bone_names is None
+        or "indices" not in shape.vertices.dtype.names
+        or "weights" not in shape.vertices.dtype.names
+    ):
+        return mesh_obj
+
     # Attach mesh to armature
-    if armature_obj is None:
-        return
     mesh_obj.parent = armature_obj
     modifier = mesh_obj.modifiers.new("Armature", "ARMATURE")
     modifier.object = armature_obj
 
-    if bone_names is None:
-        return
-    if "indices" not in shape.vertices.dtype.names:
-        return
-    if "weights" not in shape.vertices.dtype.names:
-        return
-
+    # Create and populate vertex groups
     vertex_groups = [mesh_obj.vertex_groups.new(name=name) for name in bone_names]
+
     if len(shape.bone_palette) > 0:
         bone_indices = _remap_bone_indices(shape)
     else:
         bone_indices = shape.vertices["indices"]
-
-    # Create and populate vertex groups
     weights = shape.vertices["weights"]
+
     for slot in range(weights.shape[1]):
         used = np.flatnonzero(weights[:, slot] > 0)
         slot_bones = bone_indices[used, slot]
@@ -425,3 +427,35 @@ def import_shape(
                     weight / 255.0,
                     "ADD",
                 )
+    return mesh_obj
+
+
+def import_model(
+    context: bpy.types.Context,
+    model: asset_reader.Model,
+    armature_obj: bpy.types.Object | None,
+    bone_names: list[str] | None,
+) -> bpy.types.Object:
+    root_model_obj = bpy.data.objects.new(model.name, None)
+    context.collection.objects.link(root_model_obj)
+
+    model_objects = [root_model_obj]
+    for node in model.nodes:
+        if node.model == model:
+            # Import root model shapes
+            for shape in node.model.shapes:
+                shape_obj = _import_shape(context, shape, armature_obj, bone_names)
+                if shape_obj is not None:
+                    shape_obj.parent = root_model_obj
+        else:
+            # Import child model
+            model_objects.append(
+                import_model(context, node.model, armature_obj, bone_names)
+            )
+
+    # Import node hierarchy and transforms
+    for node, model_obj in zip(model.nodes, model_objects):
+        if node.parent_id > -1:
+            model_obj.parent = model_objects[node.parent_id]
+        model_obj.matrix_local = Matrix(node.transform)
+    return root_model_obj

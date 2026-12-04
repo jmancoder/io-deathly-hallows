@@ -9,6 +9,8 @@ from bpy_extras.io_utils import ImportHelper
 from .asset_reader import AssetReader
 from . import asset_importer
 
+LOG_LEVEL = logging.WARNING
+
 logger = logging.getLogger(__package__)
 
 
@@ -97,13 +99,10 @@ class IODH_OT_import_skl(bpy.types.Operator, ImportHelper):
 
             msh_path = skl_path.with_suffix(".MSH")
             if msh_path.is_file():
-                shapes = reader.read_msh_file(msh_path)
-                for shape in shapes:
-                    asset_importer.import_shape(
-                        context, shape, armature_obj, bone_names
-                    )
+                model = reader.read_msh_file(msh_path)
+                asset_importer.import_model(context, model, armature_obj, bone_names)
             else:
-                logger.error('Failed to locate mesh at "%s"', msh_path)
+                logger.warning('Failed to find MSH file at "%s"', msh_path)
         return {"FINISHED"}
 
 
@@ -132,9 +131,8 @@ class IODH_OT_import_msh(bpy.types.Operator, ImportHelper):
         reader = _create_asset_reader(context)
         for file_elem in self.files:
             msh_path = Path(self.directory) / str(file_elem.name)
-            shapes = reader.read_msh_file(msh_path)
-            for shape in shapes:
-                asset_importer.import_shape(context, shape, None, None)
+            mesh = reader.read_msh_file(msh_path)
+            asset_importer.import_model(context, mesh, None, None)
         return {"FINISHED"}
 
 
@@ -205,7 +203,7 @@ classes = (
 
 
 def register() -> None:
-    logger.setLevel(logging.WARNING)
+    logger.setLevel(LOG_LEVEL)
     handler = logging.StreamHandler()
     handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
     logger.addHandler(handler)
