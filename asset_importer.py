@@ -396,23 +396,24 @@ def _import_shape(
     mesh_obj.matrix_basis = _convert_matrix(shape.transform)
     context.collection.objects.link(mesh_obj)
 
-    # Return early if mesh is missing skinning data
-    if (
-        armature_obj is None
-        or bone_names is None
-        or "indices" not in shape.vertices.dtype.names
-        or "weights" not in shape.vertices.dtype.names
-    ):
-        return mesh_obj
-
     # Attach mesh to armature
+    if armature_obj is None:
+        return mesh_obj
     mesh_obj.parent = armature_obj
     modifier = mesh_obj.modifiers.new("Armature", "ARMATURE")
     modifier.object = armature_obj
 
-    # Create and populate vertex groups
+    # Create vertex groups
+    if bone_names is None:
+        return mesh_obj
     vertex_groups = [mesh_obj.vertex_groups.new(name=name) for name in bone_names]
 
+    # Import bone indices and weights
+    if (
+        "indices" not in shape.vertices.dtype.names
+        or "weights" not in shape.vertices.dtype.names
+    ):
+        return mesh_obj
     if len(shape.bone_palette) > 0:
         bone_indices = _remap_bone_indices(shape)
     else:
@@ -440,17 +441,20 @@ def import_model(
     armature_obj: bpy.types.Object | None,
     bone_names: list[str] | None,
 ) -> bpy.types.Object:
-    root_model_obj = bpy.data.objects.new(model.name, None)
-    context.collection.objects.link(root_model_obj)
+    if armature_obj is not None:
+        root_obj = armature_obj
+    else:
+        root_obj = bpy.data.objects.new(model.name, None)
+        context.collection.objects.link(root_obj)
 
-    model_objects = [root_model_obj]
+    model_objects = [root_obj]
     for node in model.nodes:
         if node.model == model:
             # Import root model shapes
             for shape in node.model.shapes:
                 shape_obj = _import_shape(context, shape, armature_obj, bone_names)
                 if shape_obj is not None:
-                    shape_obj.parent = root_model_obj
+                    shape_obj.parent = root_obj
         else:
             # Import child model
             model_objects.append(
@@ -462,4 +466,4 @@ def import_model(
         if node.parent_id > -1:
             model_obj.parent = model_objects[node.parent_id]
         model_obj.matrix_local = _convert_matrix(node.transform)
-    return root_model_obj
+    return root_obj
