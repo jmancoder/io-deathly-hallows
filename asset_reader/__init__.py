@@ -7,7 +7,7 @@ from typing import Any, Literal
 import numpy as np
 import numpy.typing as npt
 
-from .binary_reader import BinaryReader, Matrix
+from .binary_reader import BinaryReader, DXMatrix
 
 logger = logging.getLogger(__package__)
 
@@ -49,7 +49,7 @@ class Batch:
 class Shape:
     file_name: str
     internal_name: str
-    transform: Matrix
+    transform: DXMatrix
     vertices: npt.NDArray
     face_indices: npt.NDArray
     batches: list[Batch]
@@ -67,15 +67,15 @@ class Model:
 @dataclass(slots=True)
 class Node:
     model: Model
-    transform: Matrix
+    transform: DXMatrix
     parent_id: int
 
 
 @dataclass(slots=True)
 class Bone:
     name: str
-    transform: Matrix
-    inverse_transform: Matrix
+    transform: DXMatrix
+    inverse_transform: DXMatrix
     unk_vec_a: tuple[float, float, float, float]
     unk_vec_b: tuple[float, float, float, float]
     parent_index: int
@@ -625,8 +625,8 @@ class AssetReader:
         name = "NULL"
         if self.source_game == "DH1":
             name = bs.read_string(64)
-        transform_a = bs.read_matrix_4x4()
-        transform_b = bs.read_matrix_4x4()
+        transform = bs.read_matrix_4x4()
+        inverse_transform = bs.read_matrix_4x4()
         unk_vec_a = bs.read_vec4f()
         unk_vec_b = bs.read_vec4f()
         if self.source_game == "DH2":
@@ -637,8 +637,8 @@ class AssetReader:
         self_idx = bs.read_int32()
         return Bone(
             name,
-            transform_a,
-            transform_b,
+            transform,
+            inverse_transform,
             unk_vec_a,
             unk_vec_b,
             parent_idx,

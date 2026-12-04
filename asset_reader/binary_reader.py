@@ -2,7 +2,7 @@ from io import BytesIO
 import struct
 from typing import Literal
 
-Matrix = tuple[
+DXMatrix = tuple[
     tuple[float, float, float, float],
     tuple[float, float, float, float],
     tuple[float, float, float, float],
@@ -62,7 +62,7 @@ class BinaryReader(BytesIO):
     def read_vec4f(self) -> tuple[float, float, float, float]:
         return struct.unpack(self.endian_symbol + "4f", self.read(16))
 
-    def read_matrix_4x4(self) -> Matrix:
+    def read_matrix_4x4(self) -> DXMatrix:
         return (
             self.read_vec4f(),
             self.read_vec4f(),

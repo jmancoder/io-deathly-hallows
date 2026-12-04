@@ -10,6 +10,10 @@ from . import asset_reader
 logger = logging.getLogger(__package__)
 
 
+def _convert_matrix(dx_matrix: asset_reader.DXMatrix) -> Matrix:
+    return Matrix(dx_matrix).transposed()
+
+
 def import_tex(tex_data: asset_reader.Texture) -> bpy.types.Image:
     img = bpy.data.images.get(tex_data.name)
     if img is None:
@@ -287,7 +291,7 @@ def import_skl(
     new_bones: list[bpy.types.EditBone] = []
     for bone_data in skeleton.bones:
         bone = armature.edit_bones.new(bone_data.name)
-        bone.matrix = bone_data.transform
+        bone.matrix = _convert_matrix(bone_data.transform)
         bone.length = 0.15
         new_bones.append(bone)
 
@@ -389,7 +393,7 @@ def _import_shape(
 
     # Create mesh object
     mesh_obj = bpy.data.objects.new(mesh_name, mesh)
-    mesh_obj.matrix_basis = Matrix(shape.transform)
+    mesh_obj.matrix_basis = _convert_matrix(shape.transform)
     context.collection.objects.link(mesh_obj)
 
     # Return early if mesh is missing skinning data
@@ -457,5 +461,5 @@ def import_model(
     for node, model_obj in zip(model.nodes, model_objects):
         if node.parent_id > -1:
             model_obj.parent = model_objects[node.parent_id]
-        model_obj.matrix_local = Matrix(node.transform)
+        model_obj.matrix_local = _convert_matrix(node.transform)
     return root_model_obj
