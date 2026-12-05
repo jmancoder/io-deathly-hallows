@@ -71,4 +71,4 @@ class BinaryReader(BytesIO):
         )
 
     def read_string(self, length: int) -> str:
-        return self.read(length).rstrip(b"\x00").decode()
+        return self.read(length).split(b"\0", 1)[0].decode(errors="replace")

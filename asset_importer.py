@@ -298,7 +298,7 @@ def import_skl(
     # Reparent bones
     for bone, bone_data in zip(new_bones, skeleton.bones):
         if bone_data.parent_index > -1:
-            bone.parent = armature.edit_bones[bone_data.parent_index]
+            bone.parent = new_bones[bone_data.parent_index]
     bpy.ops.object.mode_set(mode="OBJECT")
     return armature_obj
 
@@ -450,7 +450,7 @@ def import_model(
 
     model_objects = [root_obj]
     for node in model.nodes:
-        if node.model == model:
+        if node.model is model:
             # Import root model shapes
             for shape in node.model.shapes:
                 shape_obj = _import_shape(context, shape, armature_obj, bone_names)

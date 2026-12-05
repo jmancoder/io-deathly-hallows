@@ -189,7 +189,7 @@ class AssetReader:
                         )
                     else:
                         logger.error('Failed to load TEX file at "%s"', tex_path)
-                        texture = Texture(tex_id, tex_path.stem, None, 1, 1, 0)
+                        texture = Texture(tex_path.stem, None, 1, 1)
                 self.asset_pool[tex_id] = texture
             else:
                 texture = self.asset_pool[tex_id]
