@@ -14,9 +14,3 @@ A Blender add-on for importing assets from the games *Harry Potter and the Death
 4. Click the folder icon beside "Manifest Path" and select the extracted manifest.json file.
 5. If importing from Deathly Hallows 2, extract delta-global.bin.gz with the aforementioned script and point "Delta Manifest Path" to its manifest.json file.
 6. To import a level or prop mesh, click "Import MSH". To import a character mesh, click "Import SKL". To import an individual texture, click "Import TEX".
-
-## TODO:
-- Fix certain UV maps being flipped on the x-axis
-- Properly apply detail and mask textures
-- Create node groups for more shader types
-- Export shape files
