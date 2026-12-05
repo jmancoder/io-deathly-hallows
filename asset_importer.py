@@ -192,9 +192,9 @@ def import_material(material_data: asset_reader.Material) -> bpy.types.Material:
     img_map: dict[str, bpy.types.Image] = {}
     for tex_type, tex_data in material_data.texture_map.items():
         img = import_tex(tex_data)
-        category, prop_type = tex_type.split(":")
-        if category == "sp":
-            img_map[prop_type] = img
+        prop_type, tex_type = tex_type.split(":")
+        if prop_type == "sp":
+            img_map[tex_type] = img
 
     # Create empty material
     material = bpy.data.materials.new(material_data.name)
@@ -465,5 +465,5 @@ def import_model(
     for node, model_obj in zip(model.nodes, model_objects):
         if node.parent_id > -1:
             model_obj.parent = model_objects[node.parent_id]
-        model_obj.matrix_local = _convert_matrix(node.transform)
+        model_obj.matrix_basis = _convert_matrix(node.transform)
     return root_obj

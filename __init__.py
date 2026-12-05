@@ -9,9 +9,9 @@ from bpy_extras.io_utils import ImportHelper
 from .asset_reader import AssetReader
 from . import asset_importer
 
-LOG_LEVEL = logging.WARNING
-
 logger = logging.getLogger(__package__)
+
+LOG_LEVEL = logging.WARNING
 
 
 class IODH_Settings(bpy.types.PropertyGroup):
