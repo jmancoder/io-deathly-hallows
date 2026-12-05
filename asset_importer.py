@@ -374,7 +374,8 @@ def _import_shape(
             vertex_color_attr = mesh.color_attributes.new(
                 "Color", "BYTE_COLOR", "POINT"
             )
-            vertex_color_attr.data.foreach_set("color", shape.vertices["color"].ravel())
+            colors = shape.vertices["color"].astype(np.float32) / 255.0
+            vertex_color_attr.data.foreach_set("color", colors.ravel())
 
         # Import materials
         for mat_data in shape.materials:
