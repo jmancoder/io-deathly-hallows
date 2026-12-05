@@ -17,6 +17,7 @@ A Blender add-on for importing assets extracted from Harry Potter and the Deathl
 7. Optionally, select all objects with A and rotate them with R->90.
 
 ## TODO:
+- Fix certain UV maps being flipped on the x-axis
 - Properly apply detail and mask textures
 - Create node groups for more shader types
 - Export shape files
