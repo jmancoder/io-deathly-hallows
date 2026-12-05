@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 from pathlib import Path
 
 import bpy
@@ -93,8 +94,8 @@ class IODH_OT_import_skl(bpy.types.Operator, ImportHelper):
         for file_elem in self.files:
             skl_path = Path(self.directory) / str(file_elem.name)
             skeleton = reader.read_skl_file(skl_path)
-            armature_obj = asset_importer.import_skl(context, skeleton)
             bone_names = [bone.name for bone in skeleton.bones]
+            armature_obj = asset_importer.import_skl(context, skeleton)
 
             msh_path = skl_path.with_suffix(".MSH")
             if msh_path.is_file():
@@ -108,6 +109,7 @@ class IODH_OT_import_skl(bpy.types.Operator, ImportHelper):
                 )
             else:
                 logger.warning('Failed to find MSH file at "%s"', msh_path)
+            armature_obj.rotation_euler.x += math.radians(90)
         return {"FINISHED"}
 
 
@@ -138,13 +140,14 @@ class IODH_OT_import_msh(bpy.types.Operator, ImportHelper):
         for file_elem in self.files:
             msh_path = Path(self.directory) / str(file_elem.name)
             model = reader.read_msh_file(msh_path)
-            asset_importer.import_model(
+            model_obj = asset_importer.import_model(
                 context,
                 model,
                 None,
                 None,
                 settings.source_game == "DH2",
             )
+            model_obj.rotation_euler.x += math.radians(90)
         return {"FINISHED"}
 
 

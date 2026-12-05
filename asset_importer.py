@@ -187,7 +187,7 @@ def _create_gfx_layered_group() -> bpy.types.ShaderNodeTree:
     return group
 
 
-def import_material(material_data: asset_reader.Material) -> bpy.types.Material:
+def _import_material(material_data: asset_reader.Material) -> bpy.types.Material:
     # Import images
     img_map: dict[str, bpy.types.Image] = {}
     for tex_type, tex_data in material_data.texture_map.items():
@@ -381,7 +381,7 @@ def _import_shape(
             if mat_data.name in bpy.data.materials:
                 mesh.materials.append(bpy.data.materials.get(mat_data.name))
             else:
-                mesh.materials.append(import_material(mat_data))
+                mesh.materials.append(_import_material(mat_data))
 
         # Assign materials
         poly_materials = np.zeros(tri_count, dtype=np.int32)
@@ -473,8 +473,12 @@ def import_model(
 
     # Import node hierarchy and transforms
     for node, model_obj in zip(model.nodes, model_objects):
-        if node.parent_id > -1:
-            model_obj.parent = model_objects[node.parent_id]
+        if model_obj is not root_obj:
+            if node.parent_id == -1:
+                model_obj.parent = root_obj
+            else:
+                model_obj.parent = model_objects[node.parent_id]
+
         if use_global_matrices:
             model_obj.matrix_world = _convert_matrix(node.transform)
         else:
