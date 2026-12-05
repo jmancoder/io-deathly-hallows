@@ -45,9 +45,7 @@ class IODH_Settings(bpy.types.PropertyGroup):
     )
 
 
-def _create_asset_reader(context: bpy.types.Context) -> AssetReader:
-    settings = context.scene.iodh_settings
-
+def _create_asset_reader(settings: IODH_Settings) -> AssetReader:
     if settings.delta_manifest_path:
         delta_manifest_path = Path(bpy.path.abspath(settings.delta_manifest_path))
         with open(delta_manifest_path, "rt") as f:
@@ -90,7 +88,8 @@ class IODH_OT_import_skl(bpy.types.Operator, ImportHelper):
     )
 
     def execute(self, context: bpy.types.Context) -> set[str]:
-        reader = _create_asset_reader(context)
+        settings: IODH_Settings = context.scene.iodh_settings
+        reader = _create_asset_reader(settings)
         for file_elem in self.files:
             skl_path = Path(self.directory) / str(file_elem.name)
             skeleton = reader.read_skl_file(skl_path)
@@ -100,7 +99,13 @@ class IODH_OT_import_skl(bpy.types.Operator, ImportHelper):
             msh_path = skl_path.with_suffix(".MSH")
             if msh_path.is_file():
                 model = reader.read_msh_file(msh_path)
-                asset_importer.import_model(context, model, armature_obj, bone_names)
+                asset_importer.import_model(
+                    context,
+                    model,
+                    armature_obj,
+                    bone_names,
+                    settings.source_game == "DH2",
+                )
             else:
                 logger.warning('Failed to find MSH file at "%s"', msh_path)
         return {"FINISHED"}
@@ -128,11 +133,18 @@ class IODH_OT_import_msh(bpy.types.Operator, ImportHelper):
     )
 
     def execute(self, context: bpy.types.Context) -> set[str]:
-        reader = _create_asset_reader(context)
+        settings: IODH_Settings = context.scene.iodh_settings
+        reader = _create_asset_reader(settings)
         for file_elem in self.files:
             msh_path = Path(self.directory) / str(file_elem.name)
             mesh = reader.read_msh_file(msh_path)
-            asset_importer.import_model(context, mesh, None, None)
+            asset_importer.import_model(
+                context,
+                mesh,
+                None,
+                None,
+                settings.source_game == "DH2",
+            )
         return {"FINISHED"}
 
 
@@ -158,7 +170,8 @@ class IODH_OT_import_tex(bpy.types.Operator, ImportHelper):
     )
 
     def execute(self, context: bpy.types.Context) -> set[str]:
-        reader = _create_asset_reader(context)
+        settings: IODH_Settings = context.scene.iodh_settings
+        reader = _create_asset_reader(settings)
         for file_elem in self.files:
             tex_path = Path(self.directory) / str(file_elem.name)
             tex_data = reader.read_tex_file(tex_path)

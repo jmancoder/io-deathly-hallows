@@ -440,6 +440,7 @@ def import_model(
     model: asset_reader.Model,
     armature_obj: bpy.types.Object | None,
     bone_names: list[str] | None,
+    use_global_matrices: bool,
 ) -> bpy.types.Object:
     if armature_obj is not None:
         root_obj = armature_obj
@@ -458,12 +459,17 @@ def import_model(
         else:
             # Import child model
             model_objects.append(
-                import_model(context, node.model, armature_obj, bone_names)
+                import_model(
+                    context, node.model, armature_obj, bone_names, use_global_matrices
+                )
             )
 
     # Import node hierarchy and transforms
     for node, model_obj in zip(model.nodes, model_objects):
         if node.parent_id > -1:
             model_obj.parent = model_objects[node.parent_id]
-        model_obj.matrix_basis = _convert_matrix(node.transform)
+        if use_global_matrices:
+            model_obj.matrix_world = _convert_matrix(node.transform)
+        else:
+            model_obj.matrix_local = _convert_matrix(node.transform)
     return root_obj
