@@ -327,62 +327,69 @@ def _import_shape(
     armature_obj: bpy.types.Object | None,
     bone_names: list[str] | None,
 ) -> bpy.types.Object | None:
-    # Import positions
     if len(shape.vertices) == 0 or shape.vertices.dtype.names is None:
         return None
 
-    mesh = bpy.data.meshes.new(shape.file_name)
-    mesh.vertices.add(len(shape.vertices))
-    mesh.vertices.foreach_set("co", shape.vertices["position"].ravel())
+    mesh = bpy.data.meshes.get(shape.file_name)
+    if mesh is None:
+        mesh = bpy.data.meshes.new(shape.file_name)
 
-    # Import triangles
-    face_indices = shape.face_indices.astype(np.int32)
-    tri_count = len(face_indices) // 3
-    mesh.loops.add(len(face_indices))
-    mesh.loops.foreach_set("vertex_index", face_indices)
-    mesh.polygons.add(tri_count)
-    mesh.polygons.foreach_set("loop_start", np.arange(tri_count, dtype=np.int32) * 3)
-    mesh.update(calc_edges=True)
+        # Import positions
+        mesh.vertices.add(len(shape.vertices))
+        mesh.vertices.foreach_set("co", shape.vertices["position"].ravel())
 
-    # Import UVs
-    for i in range(3):
-        attr_name = f"uv_{i}"
-        if attr_name not in shape.vertices.dtype.names:
-            continue
-        uvs = shape.vertices[attr_name][:, :2].astype(np.float32)
-        uvs[:, 1] = 1.0 - uvs[:, 1]
-        uvs = uvs[shape.face_indices]
-        uv_layer = mesh.uv_layers.new(name=f"UVMap{i}")
-        uv_layer.data.foreach_set("uv", uvs.ravel())
+        # Import triangles
+        face_indices = shape.face_indices.astype(np.int32)
+        tri_count = len(face_indices) // 3
+        mesh.loops.add(len(face_indices))
+        mesh.loops.foreach_set("vertex_index", face_indices)
+        mesh.polygons.add(tri_count)
+        mesh.polygons.foreach_set(
+            "loop_start", np.arange(tri_count, dtype=np.int32) * 3
+        )
+        mesh.update(calc_edges=True)
 
-    # Import normals
-    if "normal" in shape.vertices.dtype.names:
-        raw_normals = shape.vertices["normal"]
-        if raw_normals.dtype == np.uint8:
-            normals = _decode_normals(raw_normals[:, 2], raw_normals[:, 3])
-        else:
-            normals = raw_normals
-        mesh.normals_split_custom_set_from_vertices(normals)
+        # Import UVs
+        for i in range(3):
+            attr_name = f"uv_{i}"
+            if attr_name not in shape.vertices.dtype.names:
+                continue
+            uvs = shape.vertices[attr_name][:, :2].astype(np.float32)
+            uvs[:, 1] = 1.0 - uvs[:, 1]
+            uvs = uvs[shape.face_indices]
+            uv_layer = mesh.uv_layers.new(name=f"UVMap{i}")
+            uv_layer.data.foreach_set("uv", uvs.ravel())
 
-    # Import vertex colors
-    if "color" in shape.vertices.dtype.names:
-        vertex_color_attr = mesh.color_attributes.new("Color", "BYTE_COLOR", "POINT")
-        vertex_color_attr.data.foreach_set("color", shape.vertices["color"].ravel())
+        # Import normals
+        if "normal" in shape.vertices.dtype.names:
+            raw_normals = shape.vertices["normal"]
+            if raw_normals.dtype == np.uint8:
+                normals = _decode_normals(raw_normals[:, 2], raw_normals[:, 3])
+            else:
+                normals = raw_normals
+            mesh.normals_split_custom_set_from_vertices(normals)
 
-    # Import materials
-    for mat_data in shape.materials:
-        if mat_data.name in bpy.data.materials:
-            mesh.materials.append(bpy.data.materials.get(mat_data.name))
-        else:
-            mesh.materials.append(import_material(mat_data))
+        # Import vertex colors
+        if "color" in shape.vertices.dtype.names:
+            vertex_color_attr = mesh.color_attributes.new(
+                "Color", "BYTE_COLOR", "POINT"
+            )
+            vertex_color_attr.data.foreach_set("color", shape.vertices["color"].ravel())
 
-    # Assign materials
-    poly_materials = np.zeros(tri_count, dtype=np.int32)
-    for batch in shape.batches:
-        start = batch.face_start_index // 3
-        end = start + batch.face_index_count // 3
-        poly_materials[start:end] = batch.material_index
-    mesh.polygons.foreach_set("material_index", poly_materials)
+        # Import materials
+        for mat_data in shape.materials:
+            if mat_data.name in bpy.data.materials:
+                mesh.materials.append(bpy.data.materials.get(mat_data.name))
+            else:
+                mesh.materials.append(import_material(mat_data))
+
+        # Assign materials
+        poly_materials = np.zeros(tri_count, dtype=np.int32)
+        for batch in shape.batches:
+            start = batch.face_start_index // 3
+            end = start + batch.face_index_count // 3
+            poly_materials[start:end] = batch.material_index
+        mesh.polygons.foreach_set("material_index", poly_materials)
 
     # Attempt to get name from delimited name
     mesh_name = "Mesh"

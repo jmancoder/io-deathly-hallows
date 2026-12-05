@@ -137,10 +137,10 @@ class IODH_OT_import_msh(bpy.types.Operator, ImportHelper):
         reader = _create_asset_reader(settings)
         for file_elem in self.files:
             msh_path = Path(self.directory) / str(file_elem.name)
-            mesh = reader.read_msh_file(msh_path)
+            model = reader.read_msh_file(msh_path)
             asset_importer.import_model(
                 context,
-                mesh,
+                model,
                 None,
                 None,
                 settings.source_game == "DH2",
